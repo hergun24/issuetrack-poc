@@ -120,6 +120,31 @@ Expected at RC: **56 passed, 0 failed, 0 skipped, 0 xfailed** in ~32 s.
 Full detail and the honest skip accounting are in
 `evidence/TEST-EXECUTION-REPORT.md`.
 
+## 5a. Run the local CI gate (one command)
+
+GitHub Actions has been replaced by a local, Docker-based CI gate
+(see Issue #9). From the repo root, on any machine that has Docker:
+
+```bash
+ci/run_local_ci.sh
+```
+
+This single command:
+
+1. builds the reproducible `ci/Dockerfile.ci` image (based on `python:3.12`,
+   pinned `requirements.txt`) and
+2. runs the three gates **in order** inside the container:
+   1. `flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics` — 0 errors tolerance
+   2. `python -m pytest tests/ -v` — must pass 100%
+   3. `bandit -r app/ -ll`
+
+If **any** gate fails (or the image build fails), the runner exits
+non-zero. All gates passing prints `==> Local CI gate PASSED` and exits 0.
+
+The old workflow files `.github/workflows/ci.yml` and
+`.github/workflows/openhands-resolver.yml` were deleted; plain
+issue templates under `.github/ISSUE_TEMPLATE/` remain (no Actions dependency).
+
 ## 6. Start the service
 
 ```bash
