@@ -1,0 +1,23 @@
+FROM python:3.12
+
+WORKDIR /workspace
+
+# Install application + dev/test dependencies (pinned in requirements.txt)
+COPY requirements.txt /workspace/
+RUN python -m pip install --no-cache-dir --upgrade pip \
+    && python -m pip install --no-cache-dir -r requirements.txt
+
+# Copy application and test code
+COPY app/ /workspace/app/
+COPY tests/ /workspace/tests/
+COPY run.py /workspace/run.py
+
+# Gate 1: code style & linter (0 errors tolerance) — mirrors former ci.yml
+CMD ["/bin/bash", "-c", "set -euo pipefail; \
+  echo '=== Gate 1/3: flake8 (syntax & critical style errors) ==='; \
+  flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics; \
+  echo '=== Gate 2/3: pytest (full regression suite) ==='; \
+  python -m pytest tests/ -v; \
+  echo '=== Gate 3/3: bandit (security static analysis) ==='; \
+  bandit -r app/ -ll; \
+  echo '=== All local CI gates passed ==='"]

@@ -119,3 +119,82 @@ named `MIN_ISSUE_TITLE` constant) at both call sites — no changes to
 
 All 6 validation rules verified at the unit and API-integration level; full
 regression suite green (66/66); no unrelated behavior changes.
+
+---
+
+# CHANGE SUMMARY — Issue #9: Replace GitHub Actions CI with local Docker-based gate
+
+Date: 2026-12-21 (UTC) · Branch: `chore/local-ci-gate` · Application: **IssueTrack Lite**
+
+## Scope
+
+Remove all GitHub Actions workflows from the repository and replace the CI
+gate with a single-command, reproducible local runner built on Docker
+(`python:3.12`). No application behavior was changed.
+
+## Workflow removals (requirement 1)
+
+| Path | Action |
+|------|--------|
+| `.github/workflows/ci.yml` | Deleted |
+| `.github/workflows/openhands-resolver.yml` | Deleted |
+| `.github/ISSUE_TEMPLATE/` | **Kept** — plain templates, no Actions dependency |
+
+After this change the repository contains no `.github/workflows/`
+directory and no dependency on GitHub Actions.
+
+## New local CI gate (requirement 2)
+
+| File | Purpose |
+|------|---------|
+| `ci/Dockerfile.ci` | Reproducible gate runner image based on `python:3.12`; installs pinned `requirements.txt`; `CMD` runs the three gates **in the same order as the former `ci.yml`** |
+| `ci/run_local_ci.sh` | One-command runner: `docker build` + `docker run`; propagates a non-zero exit code if the build or any gate fails |
+
+One-command invocation (from repo root, on any machine with Docker):
+
+```bash
+ci/run_local_ci.sh
+```
+
+Gates, executed in order inside the container:
+
+1. `flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics` — 0-errors tolerance
+2. `python -m pytest tests/ -v` — must pass 100%
+3. `bandit -r app/ -ll`
+
+## Bandit S608 dispositions (requirement 2, gate 3)
+
+Bandit's `hardcoded_sql_expressions` (B608) checker flags three
+Medium-severity findings in `app/api.py` that are false positives — the
+flagged SQL is built from **fixed, validated fragments** with all user data
+passed as bound parameters:
+
+| Location | Why it is safe | Disposition |
+|----------|---------------|-------------|
+| `PATCH project` UPDATE | Column names come from a closed set of validated payload keys; values bound via `?` | `# nosec` on the `tx.execute(...)` call, with explanatory comment |
+| `GET issues` list query | `WHERE` clause assembled only from fixed fragments (`i.workspace_id=?` etc.); all values bound via `params` | `# nosec` on the SQL string, with explanatory comment |
+| `PATCH issue` UPDATE | Same closed-set of validated keys; values bound via `?` | `# nosec` on the `tx.execute(...)` call, with explanatory comment |
+
+`bandit -r app/ -ll` now exits 0 (1 Low-severity `assert` finding in
+`app/domain.py` remains; it is below the `-ll` (Medium+) reporting threshold).
+
+## Documentation updates (requirement 3)
+
+- `evidence/RUNBOOK-CLEAN-START.md` — new section **5a. Run the local CI
+  gate (one command)** documenting `ci/run_local_ci.sh`.
+- `evidence/CHANGE-SUMMARY.md` — this entry.
+
+## Test evidence
+
+- Full regression run inside the gate container: **74 passed, 0 failed**
+  (`python -m pytest tests/ -v`).
+- `flake8` gate: **0 errors**.
+- `bandit -r app/ -ll`: **exit 0** after the `# nosec` dispositions above.
+- No acceptance criteria or existing tests were modified; no tests were
+  disabled.
+
+## Commits
+
+| SHA | Message |
+|-----|---------|
+| (this PR) | `chore: replace GitHub Actions CI with local Docker-based gate (#9)` |

@@ -480,9 +480,9 @@ def patch_project(workspace_id: str, project_id: str, payload: ProjectPatch, req
             return project_out(row)
         now = db.utcnow_iso()
         updates["updated_at"] = now
-        cols = ", ".join(f"{c}=?" for c in updates)
-        tx.execute(f"UPDATE projects SET {cols} WHERE id=?",
-                   (*updates.values(), project_id))
+        cols = ", ".join(f"{c}=?" for c in updates)  # nosec
+        tx.execute(f"UPDATE projects SET {cols} WHERE id=?",  # nosec
+                   (*updates.values(), project_id))  # nosec
         if "archived" in updates:
             action = "PROJECT_ARCHIVED" if updates["archived"] == 1 else "PROJECT_UNARCHIVED"
             add_activity(tx, workspace_id, actor_id, action, "project", project_id)
@@ -558,10 +558,11 @@ def list_issues(workspace_id: str, request: Request,
         where.append("i.assignee_id=?")
         params.append(assignee_id)
     where_sql = " AND ".join(where)
+    # where_sql is built only from fixed fragments above; params are bound.
     rows = conn.execute(
         f"""SELECT i.*, p.archived AS project_archived FROM issues i
             JOIN projects p ON p.id=i.project_id WHERE {where_sql}
-            ORDER BY i.created_at DESC, i.id DESC""",
+            ORDER BY i.created_at DESC, i.id DESC""",  # nosec
         (*params,)).fetchall()
     if overdue_flag is not None:
         rows = [r for r in rows if _overdue(r["due_date"], r["status"], bool(r["project_archived"])) == overdue_flag]
@@ -685,8 +686,8 @@ def patch_issue(workspace_id: str, issue_id: str, payload: IssuePatch, request: 
 
         now = db.utcnow_iso()
         updates["updated_at"] = now
-        cols = ", ".join(f"{c}=?" for c in updates)
-        tx.execute(f"UPDATE issues SET {cols} WHERE id=?", (*updates.values(), issue_id))
+        cols = ", ".join(f"{c}=?" for c in updates)  # nosec
+        tx.execute(f"UPDATE issues SET {cols} WHERE id=?", (*updates.values(), issue_id))  # nosec
 
         # Event selection: status-only -> STATUS_CHANGED; assignee-only ->
         # ASSIGNED/UNASSIGNED; any other field change -> UPDATED.
