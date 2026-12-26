@@ -1,3 +1,39 @@
+# CHANGE SUMMARY — Issue #7: Add public GET /api/ping endpoint
+
+Date: 2026-12-21 (UTC) · Branch: `feat/ping-endpoint` · Application: **IssueTrack Lite**
+
+## Scope
+
+New public, unauthenticated endpoint `GET /api/ping` that returns a simple
+liveness payload. No other API behavior was changed.
+
+- Response (HTTP 200):
+  ```json
+  {"ping": "pong"}
+  ```
+- No Bearer token / login required (public).
+
+## Code change
+
+`app/api.py` — new `ping()` handler under the existing `/api` router,
+placed alongside the `/health` scaffolding:
+
+```python
+@router.get("/ping")
+def ping():
+    return {"ping": "pong"}
+```
+
+## Test evidence
+
+- `tests/test_api_integration.py` — new
+  `test_ping_public_unauthenticated`: asserts `GET /api/ping` without any
+  auth headers returns HTTP 200 and the exact payload `{"ping": "pong"}`.
+- Full regression run: **75 passed, 0 failed**, zero regressions
+  (`python -m pytest -q`).
+
+---
+
 # CHANGE SUMMARY — Issue #5: Add /api/version metadata endpoint
 
 Date: 2026-11-20 (UTC) · Branch: `feat/version-endpoint` · Application: **IssueTrack Lite**

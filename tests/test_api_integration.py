@@ -116,6 +116,14 @@ def test_version_public_unauthenticated(env):
     }
 
 
+# ---------------- ping ----------------
+
+def test_ping_public_unauthenticated(env):
+    r = env["client"].get("/api/ping")
+    assert r.status_code == 200
+    assert r.json() == {"ping": "pong"}
+
+
 # ---------------- auth ----------------
 
 def test_register_returns_user_only(env):

@@ -111,6 +111,11 @@ def health():
     return {"status": "ok"}
 
 
+@router.get("/ping")
+def ping():
+    return {"ping": "pong"}
+
+
 # --------------------------------------------------------------------------
 # Version
 
